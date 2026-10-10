@@ -2,6 +2,7 @@ import { supabase } from '../config/supabase.js'
 import { createListingSchema, updateListingSchema, searchSchema } from '../utils/validators.js'
 
 const ITEMS_PER_PAGE = 12
+const MAX_PUBLISHED_LISTINGS = 10
 
 export const getListings = async (req, res, next) => {
   try {
@@ -109,8 +110,9 @@ export const createListing = async (req, res, next) => {
       .select('*', { count: 'exact', head: true })
       .eq('owner_user_id', req.user.id)
       .eq('status', 'published')
+      .is('deleted_at', null)
 
-    if (userListings >= 10) {
+    if (userListings >= MAX_PUBLISHED_LISTINGS) {
       return res.status(403).json({ error: 'You can only have 10 published listings' })
     }
 
@@ -205,6 +207,44 @@ export const getMyListings = async (req, res, next) => {
     if (error) throw error
 
     res.json({ listings: data || [] })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export const getMyListingViews = async (req, res, next) => {
+  try {
+    const { data: listings, error: listingsError } = await supabase
+      .from('listings')
+      .select('id, title')
+      .eq('owner_user_id', req.user.id)
+      .eq('status', 'published')
+      .is('deleted_at', null)
+
+    if (listingsError) throw listingsError
+
+    if (!listings?.length) {
+      return res.json({ totalViews: 0, viewsByListing: [], listingLimit: MAX_PUBLISHED_LISTINGS })
+    }
+
+    const viewsByListing = await Promise.all(listings.map(async (listing) => {
+      const { count, error } = await supabase
+        .from('listing_views')
+        .select('*', { count: 'exact', head: true })
+        .eq('listing_id', listing.id)
+
+      if (error) throw error
+      return { ...listing, views: count || 0 }
+    }))
+
+    viewsByListing.sort((a, b) => b.views - a.views)
+    const totalViews = viewsByListing.reduce((total, listing) => total + listing.views, 0)
+
+    res.json({
+      totalViews,
+      viewsByListing,
+      listingLimit: MAX_PUBLISHED_LISTINGS
+    })
   } catch (err) {
     next(err)
   }
