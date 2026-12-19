@@ -28,15 +28,11 @@ export const uploadImages = async (req, res, next) => {
     if (listingId) {
       const { data: listing } = await supabase
         .from('listings')
-        .select('owner_user_id')
+        .select('id')
         .eq('id', listingId)
         .single()
 
       if (!listing) return res.status(404).json({ error: 'Listing not found' })
-      if (listing.owner_user_id !== req.user.id) {
-        return res.status(403).json({ error: 'You can only upload images to your own listings' })
-      }
-
       const { count: existingMediaCount } = await supabase
         .from('listing_media')
         .select('*', { count: 'exact', head: true })
@@ -119,17 +115,6 @@ export const deleteImage = async (req, res, next) => {
       .single()
 
     if (!media) return res.status(404).json({ error: 'Image not found' })
-
-    // Verificar ownership del listing
-    const { data: listing } = await supabase
-      .from('listings')
-      .select('owner_user_id')
-      .eq('id', media.listing_id)
-      .single()
-
-    if (listing?.owner_user_id !== req.user.id) {
-      return res.status(403).json({ error: 'Unauthorized' })
-    }
 
     // Extraer path de la URL
     const path = media.url.split('/listings/')[1]
