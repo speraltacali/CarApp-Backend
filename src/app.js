@@ -13,6 +13,7 @@ import brandRoutes from './routes/brands.js'
 import favoriteRoutes from './routes/favorites.js'
 import inquiryRoutes from './routes/inquiries.js'
 import uploadRoutes from './routes/uploads.js'
+import userRoutes from './routes/users.js'
 
 dotenv.config()
 
@@ -45,6 +46,7 @@ app.get('/health', (req, res) => {
 // API Routes
 // Auth: rate limit estricto (10 intentos por 15 min)
 app.use('/api/auth', authRoutes)
+app.use('/api/users', userRoutes)
 
 // Listings: create tiene rate limit, el resto no
 app.use('/api/listings', listingRoutes)

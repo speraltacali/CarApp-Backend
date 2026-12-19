@@ -42,7 +42,6 @@ export const getMyInquiries = async (req, res, next) => {
         *,
         listings!inner(title, price_amount, owner_user_id)
       `)
-      .eq('listings.owner_user_id', req.user.id)
       .order('created_at', { ascending: false })
 
     if (err1) throw err1

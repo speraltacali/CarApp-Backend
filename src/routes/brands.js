@@ -1,5 +1,6 @@
 import { Router } from 'express'
-import { getBrands, getModels, getCategories } from '../controllers/brandController.js'
+import { createBrand, createModel, getBrands, getModels, getCategories } from '../controllers/brandController.js'
+import { authenticate, requireAdmin, requirePasswordChangeComplete } from '../middleware/auth.js'
 
 const router = Router()
 
@@ -16,5 +17,7 @@ router.use((req, res, next) => {
 router.get('/', getBrands)
 router.get('/categories', getCategories)
 router.get('/:brandId/models', getModels)
+router.post('/', authenticate, requirePasswordChangeComplete, requireAdmin, createBrand)
+router.post('/:brandId/models', authenticate, requirePasswordChangeComplete, requireAdmin, createModel)
 
 export default router

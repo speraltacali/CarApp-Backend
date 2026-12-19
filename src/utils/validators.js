@@ -8,11 +8,26 @@ export const loginSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters')
 })
 
-export const registerSchema = z.object({
-  email: z.string().email('Invalid email'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-  displayName: z.string().min(2, 'Name must be at least 2 characters').max(100)
+export const createStaffUserSchema = z.object({
+  email: z.string().trim().email().max(254),
+  displayName: z.string().trim().min(2).max(100)
 })
+
+export const changePasswordSchema = z.object({
+  password: z.string().min(8).max(128)
+})
+
+export const createBrandSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  category_id: z.string().uuid()
+})
+
+export const createModelSchema = z.object({
+  name: z.string().trim().min(1).max(100)
+})
+
+export const brandIdSchema = z.string().uuid()
+export const categoryIdSchema = z.string().uuid()
 
 export const createListingSchema = z.object({
   category_id: z.string().uuid(),
@@ -21,7 +36,9 @@ export const createListingSchema = z.object({
   title: z.string().min(5).max(200),
   description: z.string().max(5000).optional().nullable(),
   price_amount: z.number().min(0),
-  currency: z.string().default('USD'),
+  currency: z.literal('ARS').default('ARS'),
+  payment_type: z.enum(['advance', 'cash']).optional().nullable(),
+  is_promotion: z.boolean().default(false),
   is_negotiable: z.boolean().default(false),
   year: z.number().int().min(1900).max(2100).optional().nullable(),
   condition: z.enum(['new', 'used', 'certified']),
@@ -40,6 +57,10 @@ export const createListingSchema = z.object({
 })
 
 export const updateListingSchema = createListingSchema.partial()
+
+export const listingStatusSchema = z.object({
+  status: z.enum(['published', 'sold', 'out_of_stock'])
+})
 
 export const inquirySchema = z.object({
   listing_id: z.string().uuid(),
