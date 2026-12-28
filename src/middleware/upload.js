@@ -1,9 +1,8 @@
 import multer from 'multer'
-import { v4 as uuidv4 } from 'uuid'
-import path from 'path'
 
 const storage = multer.memoryStorage()
 
+// Client MIME is only an early filter; uploaded bytes are verified by the image sanitizer.
 const fileFilter = (req, file, cb) => {
   const allowed = ['image/jpeg', 'image/png', 'image/webp']
   if (allowed.includes(file.mimetype)) {
@@ -16,7 +15,13 @@ const fileFilter = (req, file, cb) => {
 export const upload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 } // 5MB
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+    files: 10,
+    fields: 1,
+    fieldSize: 64,
+    parts: 11
+  }
 })
 
 export const uploadMultiple = upload.array('images', 10)
