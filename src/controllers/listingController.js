@@ -4,6 +4,8 @@ import { createListingSchema, listingStatusSchema, updateListingSchema, searchSc
 const ITEMS_PER_PAGE = 12
 const MAX_PUBLISHED_LISTINGS = 10
 const FILTER_OPTIONS_PAGE_SIZE = 1000
+const canManageListing = (user, ownerUserId) =>
+  user.role === 'admin' || ownerUserId === user.id
 
 const brandMatchesCategory = async (brandId, categoryId) => {
   if (!brandId) return true
@@ -225,13 +227,17 @@ export const updateListing = async (req, res, next) => {
     const { id } = req.params
     const updates = updateListingSchema.parse(req.body)
 
-    const { data: existing } = await supabase
+    const { data: existing, error: lookupError } = await supabase
       .from('listings')
       .select('owner_user_id, category_id, brand_id')
       .eq('id', id)
-      .single()
+      .maybeSingle()
 
+    if (lookupError) throw lookupError
     if (!existing) return res.status(404).json({ error: 'Listing not found' })
+    if (!canManageListing(req.user, existing.owner_user_id)) {
+      return res.status(403).json({ error: 'No tienes permiso para modificar esta publicación.' })
+    }
     if (updates.category_id || Object.hasOwn(updates, 'brand_id')) {
       const categoryId = updates.category_id || existing.category_id
       const brandId = Object.hasOwn(updates, 'brand_id') ? updates.brand_id : existing.brand_id
@@ -261,12 +267,15 @@ export const deleteListing = async (req, res, next) => {
 
     const { data: existing, error: lookupError } = await supabase
       .from('listings')
-      .select('id, status, deleted_at, deleted_previous_status')
+      .select('id, owner_user_id, status, deleted_at, deleted_previous_status')
       .eq('id', id)
       .maybeSingle()
 
     if (lookupError) throw lookupError
     if (!existing) return res.status(404).json({ error: 'Listing not found' })
+    if (!canManageListing(req.user, existing.owner_user_id)) {
+      return res.status(403).json({ error: 'No tienes permiso para eliminar esta publicación.' })
+    }
 
     const previousStatus = existing.status === 'deleted'
       ? existing.deleted_previous_status || 'draft'
@@ -303,6 +312,9 @@ export const updateListingStatus = async (req, res, next) => {
 
     if (lookupError) throw lookupError
     if (!existing) return res.status(404).json({ error: 'Listing not found' })
+    if (!canManageListing(req.user, existing.owner_user_id)) {
+      return res.status(403).json({ error: 'No tienes permiso para modificar esta publicación.' })
+    }
     if (existing.deleted_at) {
       return res.status(409).json({ error: 'Restore this listing before changing its status.' })
     }
@@ -345,12 +357,15 @@ export const restoreListing = async (req, res, next) => {
     const { id } = req.params
     const { data: existing, error: lookupError } = await supabase
       .from('listings')
-      .select('id, status, deleted_previous_status')
+      .select('id, owner_user_id, status, deleted_previous_status')
       .eq('id', id)
       .maybeSingle()
 
     if (lookupError) throw lookupError
     if (!existing) return res.status(404).json({ error: 'Listing not found' })
+    if (!canManageListing(req.user, existing.owner_user_id)) {
+      return res.status(403).json({ error: 'No tienes permiso para recuperar esta publicación.' })
+    }
 
     const restoredStatus = existing.status === 'deleted'
       ? existing.deleted_previous_status || 'draft'
@@ -376,10 +391,14 @@ export const restoreListing = async (req, res, next) => {
 
 export const getMyListings = async (req, res, next) => {
   try {
-    const { data: listings, error } = await supabase
+    let query = supabase
       .from('listings')
       .select('id, title, price_amount, city, status, inventory_status, deleted_at, published_at')
       .order('published_at', { ascending: false })
+
+    if (req.user.role !== 'admin') query = query.eq('owner_user_id', req.user.id)
+
+    const { data: listings, error } = await query
 
     if (error) throw error
 
@@ -416,11 +435,15 @@ export const getMyListings = async (req, res, next) => {
 
 export const getMyListingViews = async (req, res, next) => {
   try {
-    const { data: listings, error: listingsError } = await supabase
+    let query = supabase
       .from('listings')
       .select('id, title')
       .eq('status', 'published')
       .is('deleted_at', null)
+
+    if (req.user.role !== 'admin') query = query.eq('owner_user_id', req.user.id)
+
+    const { data: listings, error: listingsError } = await query
 
     if (listingsError) throw listingsError
 

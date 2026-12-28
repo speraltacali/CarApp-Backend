@@ -13,11 +13,11 @@ export const login = async (req, res, next) => {
     // Buscar usuario
     const { data: user, error } = await supabase
       .from('users')
-      .select('id, email, display_name, avatar_url, role, must_change_password')
+      .select('id, email, display_name, avatar_url, role, must_change_password, is_active, deleted_at')
       .eq('email', email)
       .single()
 
-    if (error || !user) {
+    if (error || !user || !user.is_active || user.deleted_at) {
       return res.status(401).json({ error: 'Invalid email or password' })
     }
 

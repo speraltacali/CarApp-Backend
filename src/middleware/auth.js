@@ -14,11 +14,11 @@ export const authenticate = async (req, res, next) => {
     // Verificar que el usuario existe en la DB
     const { data: user, error } = await supabase
       .from('users')
-      .select('id, email, display_name, avatar_url, role, must_change_password')
+      .select('id, email, display_name, avatar_url, role, must_change_password, is_active, deleted_at')
       .eq('id', decoded.userId)
       .single()
 
-    if (error || !user) {
+    if (error || !user || !user.is_active || user.deleted_at) {
       return res.status(401).json({ error: 'Invalid token' })
     }
 
@@ -61,10 +61,10 @@ export const optionalAuth = async (req, res, next) => {
       const decoded = verifyToken(token)
       const { data: user } = await supabase
         .from('users')
-        .select('id, email, display_name, avatar_url, role, must_change_password')
+        .select('id, email, display_name, avatar_url, role, must_change_password, is_active, deleted_at')
         .eq('id', decoded.userId)
         .single()
-      req.user = user || null
+      req.user = user?.is_active && !user.deleted_at ? user : null
     }
     next()
   } catch {

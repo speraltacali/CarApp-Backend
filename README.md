@@ -37,6 +37,17 @@ recuperar su estado anterior, aplicá en orden las migraciones
 `20261221000000_backfill_listing_deleted_status.sql`.
 Para guardar la modalidad de pago, marcar promociones y usar pesos argentinos,
 aplicá también `supabase/migrations/20261222000000_listing_payment_promotion_ars.sql`.
+Para habilitar/deshabilitar usuarios y archivarlos conservando sus autos, aplicá
+`supabase/migrations/20261223000000_user_access_status.sql`.
+Para bloquear escrituras directas de clientes al bucket de imágenes, aplicá
+`supabase/migrations/20261227000000_restrict_listing_storage_writes.sql`. Esta
+migración usa el bucket `listings`; si `SUPABASE_STORAGE_BUCKET` tiene otro
+valor, adaptá el identificador de bucket antes de aplicarla.
+
+Los intentos de autenticación tienen límites por cuenta y por IP. Las rutas que
+reciben datos validan los campos permitidos y rechazan propiedades adicionales.
+Archivar un usuario bloquea su acceso y conserva sus datos y publicaciones;
+recuperarlo no lo habilita automáticamente.
 
 ## Ejecutar
 
@@ -58,6 +69,10 @@ npm start
 | PUT | /api/auth/password | Sí | Cambiar clave temporal |
 | GET | /api/users | Administrador | Listar usuarios del equipo |
 | POST | /api/users | Administrador | Crear un usuario del equipo |
+| GET | /api/users/:id/listings | Administrador | Ver las publicaciones de un usuario |
+| PATCH | /api/users/:id/status | Administrador | Habilitar o deshabilitar un usuario (`is_active`) |
+| PATCH | /api/users/:id/restore | Administrador | Recuperar un usuario archivado (queda deshabilitado) |
+| DELETE | /api/users/:id | Administrador | Archivar un usuario y conservar sus publicaciones |
 | GET | /api/listings | No | Listar autos |
 | GET | /api/listings/search | No | Buscar autos |
 | GET | /api/listings/filters | No | Opciones de filtros disponibles para autos publicados |
@@ -79,6 +94,21 @@ npm start
 | GET | /api/inquiries/my-inquiries | Sí | Consultas recibidas |
 | POST | /api/uploads | Sí | Subir imágenes |
 
+## Seguridad de archivos
+
+Las cargas actuales aceptan únicamente JPEG, PNG y WEBP de hasta 5 MB. El
+servidor identifica el formato decodificando los bytes, rechaza imágenes
+animadas o de más de 20 megapíxeles y vuelve a codificar la imagen antes de
+guardarla; el nombre y la extensión enviados por el cliente no se usan. La
+salida se limita a 2560 px por lado y el bucket queda restringido a esos tipos.
+No se ejecutan archivos PHP ni comandos: las imágenes se procesan en memoria y
+se guardan en Supabase Storage. Los videos no están habilitados.
+
+Para incorporar videos en el futuro, agregá una ruta y límites independientes,
+guardá los originales en cuarentena privada y transcodificá en un proceso
+aislado antes de publicarlos. No amplíes la lista MIME de imágenes para aceptar
+videos.
+
 ## Variables de entorno
 
 | Variable | Descripción |
@@ -86,6 +116,7 @@ npm start
 | PORT | Puerto del servidor (default: 3001) |
 | SUPABASE_URL | URL de tu proyecto Supabase |
 | SUPABASE_SERVICE_KEY | Service Role Key (nunca expongas al frontend) |
+| SUPABASE_STORAGE_BUCKET | Bucket de imágenes (default: `listings`) |
 | JWT_SECRET | Secreto para firmar tokens |
 | JWT_EXPIRES_IN | Duración del token (default: 7d) |
 | FRONTEND_URL | URL del frontend para CORS |
