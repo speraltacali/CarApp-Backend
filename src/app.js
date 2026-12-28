@@ -19,10 +19,13 @@ dotenv.config()
 
 const app = express()
 
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean)
+const allowedOrigins = [...new Set([
+  ...(process.env.FRONTEND_URL || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  'https://jc-automotoresweb.nutrinex-platform.workers.dev'
+])]
 
 // Security middleware
 app.use(helmet())
